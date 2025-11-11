@@ -1,8 +1,10 @@
 const { twitterClient } = require('./twitterClient.js');
+const { generateTweet } = require('./geminiClient.js');
 const fetch = require('node-fetch');
 const dotenv = require('dotenv');
+const path = require('path');
 
-dotenv.config({ path: '../.env' });
+dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 // Constants
 const TWEET_MAX_LENGTH = 280;
@@ -14,6 +16,23 @@ const API_CONFIG = {
 
 class TwitterBot {
   static information = null;
+
+  static validateTweet(tweetText) {
+    if (!tweetText || tweetText.length === 0) return false;
+    if (tweetText.length > TWEET_MAX_LENGTH) return false;
+    // Check for banned words (add actual banned words as needed)
+    const bannedWords = []; // e.g., ['spam', 'inappropriate']
+    if (bannedWords.some(word => tweetText.toLowerCase().includes(word))) return false;
+    // Check for links (basic validation)
+    const urlRegex = /https?:\/\/[^\s]+/g;
+    const links = tweetText.match(urlRegex);
+    if (links) {
+      for (const link of links) {
+        if (!link.startsWith('http://') && !link.startsWith('https://')) return false;
+      }
+    }
+    return true;
+  }
 
   static async initialize() {
     try {
@@ -150,6 +169,10 @@ class TwitterBot {
 
   static async tweet() {
     try {
+      if (!twitterClient) {
+        throw new Error('Twitter client not initialized. Please check your API credentials.');
+      }
+
       if (this.needsRefresh()) {
         await this.updateInformation();
         console.log('Information refreshed due to empty or missing data');
@@ -160,7 +183,17 @@ class TwitterBot {
         throw new Error('No valid event found to tweet');
       }
 
-      const tweetText = this.formatTweetText(event);
+      const prompt = `Generate a unique, engaging tweet about this historical event: "${event.text}" from ${event.year}. Include 1-2 relevant, authentic links with full URLs (e.g., https://en.wikipedia.org/example, https://news.site/article) to make it feel authentic. Keep under 280 characters and ensure it's fresh and varied each time.`;
+      let tweetText = await generateTweet(prompt);
+
+        if (!this.validateTweet(tweetText)) {
+          console.log('Generated tweet invalid, retrying...');
+          tweetText = await generateTweet(prompt + ' (Ensure valid content with full URLs like https://example.com)');
+          if (!this.validateTweet(tweetText)) {
+            throw new Error('Failed to generate valid tweet after retry');
+          }
+        }
+
       await twitterClient.v2.tweet(tweetText);
       console.log('Tweet posted successfully');
       console.log('Tweet content:', tweetText);
