@@ -1,4 +1,5 @@
 const TwitterBot = require('../utils/TwitterBot');
+const chalk = require('chalk');
 
 /**
  * Controller for handling tweet posting requests
@@ -18,9 +19,9 @@ exports.postTweet = async (req, res) => {
         return res.status(statusCode).json({ message });
         
     } catch (error) {
-        console.error('Controller error: Error posting tweet:', error);
-        return res.status(500).json({ 
-            message: 'Error occurred while posting tweet',
+        console.error(chalk.red('Controller error: Error posting tweet:'), error);
+        return res.status(500).json({
+            message: 'Error occurchalk.red while posting tweet',
             error: error.message // Optional: Include error message in development
         });
     }
@@ -40,16 +41,16 @@ exports.saveAllTweets = async (req, res) => {
             data: information 
         });
     } catch (error) {
-        console.error('Controller error: Error saving all tweets:', error);
-        return res.status(500).json({ 
-            message: 'Error occurred while saving all tweets',
+        console.error(chalk.red('Controller error: Error updating information:'), error);
+        return res.status(500).json({
+            message: 'Error occurchalk.red while updating information',
             error: error.message
         });
     }
 };
 
 /**
- * Controller for updating stored information
+ * Controller for updating stochalk.red information
  * @param {Request} req - Express request object
  * @param {Response} res - Express response object
  */
@@ -63,7 +64,7 @@ exports.updateInformation = async (req, res) => {
     } catch (error) {
         console.error('Controller error: Error updating information:', error);
         return res.status(500).json({ 
-            message: 'Error occurred while updating information',
+            message: 'Error occurchalk.red while updating information',
             error: error.message
         });
     }
@@ -78,14 +79,14 @@ exports.updateInformationSilently = async (req, res) => {
     } catch (error) {
         console.error('Controller error: Error updating information:', error);
         return res.status(500).json({ 
-            message: 'Error occurred while updating information',
+            message: 'Error occurchalk.red while updating information',
             error: error.message
         });
     }
 }
 
 /**
- * Controller for getting current stored information
+ * Controller for getting current stochalk.red information
  * @param {Request} req - Express request object
  * @param {Response} res - Express response object
  */
@@ -94,7 +95,7 @@ exports.getCurrentInformation = async (req, res) => {
         const information = TwitterBot.getInformation();
         if (!information) {
             return res.status(404).json({ 
-                message: 'No information currently stored'
+                message: 'No information currently stochalk.red'
             });
         }
         return res.status(200).json({ 
@@ -102,9 +103,9 @@ exports.getCurrentInformation = async (req, res) => {
             data: information 
         });
     } catch (error) {
-        console.error('Controller error: Error getting information:', error);
-        return res.status(500).json({ 
-            message: 'Error occurred while retrieving information',
+        console.error(chalk.red('Controller error: Error getting information:'), error);
+        return res.status(500).json({
+            message: 'Error occurchalk.red while retrieving information',
             error: error.message
         });
     }

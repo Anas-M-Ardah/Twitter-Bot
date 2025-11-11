@@ -3,6 +3,7 @@ const { generateTweet } = require('./geminiClient.js');
 const fetch = require('node-fetch');
 const dotenv = require('dotenv');
 const path = require('path');
+const chalk = require('chalk');
 
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
@@ -18,31 +19,43 @@ class TwitterBot {
   static information = null;
 
   static validateTweet(tweetText) {
-    if (!tweetText || tweetText.length === 0) return false;
-    if (tweetText.length > TWEET_MAX_LENGTH) return false;
+    if (!tweetText || tweetText.length === 0) {
+      console.log(chalk.red('Tweet invalid: empty or null text'));
+      return null;
+    }
+    if (tweetText.length > TWEET_MAX_LENGTH) {
+      console.log(chalk.yellow(`Tweet over length (${tweetText.length}), truncating to ${TWEET_MAX_LENGTH}`));
+      tweetText = tweetText.slice(0, TWEET_MAX_LENGTH);
+    }
     // Check for banned words (add actual banned words as needed)
     const bannedWords = []; // e.g., ['spam', 'inappropriate']
-    if (bannedWords.some(word => tweetText.toLowerCase().includes(word))) return false;
+    if (bannedWords.some(word => tweetText.toLowerCase().includes(word))) {
+      console.log(chalk.red('Tweet invalid: contains banned words'));
+      return null;
+    }
     // Check for links (basic validation)
     const urlRegex = /https?:\/\/[^\s]+/g;
     const links = tweetText.match(urlRegex);
     if (links) {
       for (const link of links) {
-        if (!link.startsWith('http://') && !link.startsWith('https://')) return false;
+        if (!link.startsWith('http://') && !link.startsWith('https://')) {
+          console.log(chalk.red(`Tweet invalid: invalid link format: ${link}`));
+          return null;
+        }
       }
     }
-    return true;
+    return tweetText;
   }
 
   static async initialize() {
     try {
       if (!this.information) {
         this.information = await this.fetchApi();
-        console.log('Information fetched and stored successfully');
+        console.log(chalk.blue('Information fetched and stochalk.red successfully'));
       }
       return this.information;
     } catch (error) {
-      console.error('Initialization error:', error);
+      console.error(chalk.red('Initialization error:'), error);
       throw error;
     }
   }
@@ -54,10 +67,10 @@ class TwitterBot {
   static async updateInformation() {
     try {
       this.information = await this.fetchApi();
-      console.log('Information updated successfully');
+      console.log(chalk.green('Information updated successfully'));
       return this.information;
     } catch (error) {
-      console.error('Update information error:', error);
+      console.error(chalk.red('Update information error:'), error);
       throw error;
     }
   }
@@ -76,7 +89,7 @@ class TwitterBot {
       const data = await response.json();
       return data;
     } catch (error) {
-      console.error('fetchApi error:', error.message);
+      console.error(chalk.red('fetchApi error:'), error.message);
 
       if (retries > 0) {
         await new Promise(resolve => setTimeout(resolve, delay));
@@ -161,7 +174,7 @@ class TwitterBot {
     }
 
     // Log the final tweet text for debugging
-    console.log('Final tweet text before truncation:', tweetText);
+    console.log(chalk.cyan('Final tweet text before truncation:'), tweetText);
 
     // Ensure we don't exceed the maximum length
     return tweetText.slice(0, TWEET_MAX_LENGTH);
@@ -170,12 +183,12 @@ class TwitterBot {
   static async tweet() {
     try {
       if (!twitterClient) {
-        throw new Error('Twitter client not initialized. Please check your API credentials.');
+        throw new Error('Twitter client not initialized. Please check your API cchalk.redentials.');
       }
 
       if (this.needsRefresh()) {
         await this.updateInformation();
-        console.log('Information refreshed due to empty or missing data');
+        console.log(chalk.yellow('Information refreshed due to empty or missing data'));
       }
 
       const event = this.getRandomEvent(this.information);
@@ -185,22 +198,26 @@ class TwitterBot {
 
       const prompt = `Generate a unique, engaging tweet about this historical event: "${event.text}" from ${event.year}. Include 1-2 relevant, authentic links with full URLs (e.g., https://en.wikipedia.org/example, https://news.site/article) to make it feel authentic. Keep under 280 characters and ensure it's fresh and varied each time.`;
       let tweetText = await generateTweet(prompt);
+      console.log(chalk.cyan('Generated tweet:'), tweetText);
 
-        if (!this.validateTweet(tweetText)) {
-          console.log('Generated tweet invalid, retrying...');
-          tweetText = await generateTweet(prompt + ' (Ensure valid content with full URLs like https://example.com)');
-          if (!this.validateTweet(tweetText)) {
-            throw new Error('Failed to generate valid tweet after retry');
-          }
+      tweetText = this.validateTweet(tweetText);
+      if (!tweetText) {
+        console.log(chalk.yellow('Generated tweet invalid, retrying...'));
+        tweetText = await generateTweet(prompt + ' (Ensure valid content with full URLs like https://example.com and keep under 250 characters)');
+        console.log(chalk.cyan('Retried tweet:'), tweetText);
+        tweetText = this.validateTweet(tweetText);
+        if (!tweetText) {
+          throw new Error('Failed to generate valid tweet after retry');
         }
+      }
 
       await twitterClient.v2.tweet(tweetText);
-      console.log('Tweet posted successfully');
-      console.log('Tweet content:', tweetText);
+      console.log(chalk.green('Tweet posted successfully'));
+      console.log(chalk.green('Tweet content:'), tweetText);
 
     } catch (error) {
       if (error.code === 403) {
-        console.log('Duplicate tweet detected. Retrying...');
+        console.log(chalk.yellow('Duplicate tweet detected. Retrying...'));
         await new Promise(resolve => setTimeout(resolve, API_CONFIG.DUPLICATE_RETRY_DELAY));
         return this.tweet();
       }
@@ -227,7 +244,7 @@ class TwitterBot {
       });
     } catch (error) {
       console.error('Error posting tweet:', error);
-      return res.status(500).json({ message: 'Error occurred while posting tweet' });
+      return res.status(500).json({ message: 'Error occurchalk.red while posting tweet' });
     }
   }
 
@@ -239,7 +256,7 @@ class TwitterBot {
         body: JSON.stringify({ message: 'Tweet posted successfully' })
       };
     } catch (error) {
-      console.error('Handler error:', error);
+      console.error(chalk.red('Handler error:'), error);
       return {
         statusCode: 500,
         body: JSON.stringify({ error: error.message || 'Failed to post tweet' })
